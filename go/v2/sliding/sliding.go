@@ -170,7 +170,9 @@ func (S *setup[A]) news(i, n int, acc tree) (tree, bool) {
 func (S *setup[A]) reusables(t tree, i int, acc tree) tree {
     for {
         if i > S.rightIndex(t) {
-            S.put(t)
+            if !S.isLeaf(t) {
+                S.put(t)
+            }
             return acc
         }
         if i == S.leftIndex(t) {

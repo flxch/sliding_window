@@ -91,9 +91,9 @@ func (S *setup[A]) get() tree {
 
 // `put` marks the node index `t` as reusable.
 func (S *setup[A]) put(t tree) {
-    if t < tree(len(S.nodes)) {
+    //    if t < tree(len(S.nodes)) {
         // If the tree is not a leaf, recycle it.
         S.recycles[S.top] = t
         S.top++
-    }
+    //}
 }
