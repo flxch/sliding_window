@@ -2,6 +2,7 @@ package sliding
 
 import (
     "math"
+    "slices"
 )
 
 
@@ -60,8 +61,8 @@ func (S *setup[A]) get() tree {
     if S.top == 0 {
         // No reusables tree nodes.  Create new ones.
         k := len(S.nodes)
-        S.nodes = append(S.nodes, make([]node[A], k)...)
-        S.recycles = append(S.recycles, make([]tree, k)...)
+        S.nodes = slices.Grow(S.nodes,  k)
+        S.recycles = slices.Grow(S.recycles, k)
         // Newly created nodes are reusables.
         S.top = k
         for i, j := 0, k; i < k; i, j = i + 1, j + 1 {
