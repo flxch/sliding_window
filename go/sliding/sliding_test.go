@@ -244,3 +244,63 @@ func TestRandomWindows(t *testing.T) {
         }
     }
 }
+
+// Fuzz test for the sliding window implementation.
+func FuzzSlidingWindow(f *testing.F) {
+    // Seed with a simple case: elems=[1,2,3,4,5], lefts=[0,1], rights=[2,3]
+    seed := []byte{5, 1, 2, 3, 4, 5, 2, 0, 1, 2, 2, 3}
+    f.Add(seed)
+
+    f.Fuzz(func(t *testing.T, data []byte) {
+        // Parse data into three slices: elems, lefts, rights
+        if len(data) < 3 {
+            return
+        }
+        n := int(data[0] % 16) // limit max size for speed
+        if n == 0 || len(data) < 1+n+1 {
+            return
+        }
+        m := int(data[1+n] % 16)
+        if m == 0 || len(data) < 1+n+1+m+1+m {
+            return
+        }
+        elems := make([]int, n)
+        for i := 0; i < n; i++ {
+            elems[i] = int(int8(data[1+i])) // allow negatives
+        }
+        lefts := make([]int, m)
+        for i := 0; i < m; i++ {
+            lefts[i] = int(data[2+n+i])
+        }
+        rights := make([]int, m)
+        for i := 0; i < m; i++ {
+            rights[i] = int(data[2+n+m+i])
+        }
+        // Build valid windows: 0 <= left <= right < n, non-decreasing
+        windows := make([]sliding.Window, 0, m)
+        lastLeft, lastRight := 0, 0
+        for i := 0; i < m; i++ {
+            l := lefts[i] % n
+            r := rights[i] % n
+            if l < 0 { l = -l }
+            if r < 0 { r = -r }
+            if l > r { l, r = r, l }
+            if l < lastLeft { l = lastLeft }
+            if r < lastRight { r = lastRight }
+            lastLeft, lastRight = l, r
+            windows = append(windows, sliding.Window{l, r})
+        }
+        if len(windows) == 0 {
+            return
+        }
+        op := func(a, b int) int { return a + b }
+        expected := aggregate(op, elems, windows)
+        res, err := runTest(op, elems, windows)
+        if err != nil {
+            t.Fatalf("panic or error: %v", err)
+        }
+        if !slices.Equal(res, expected) {
+            t.Fatalf("mismatch: got %v, want %v", res, expected)
+        }
+    })
+}
