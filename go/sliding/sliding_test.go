@@ -8,6 +8,7 @@ import (
     "github.com/flxch/sliding_window/go/sliding"
 )
 
+
 // A test case consists of the operator (possibly also the inverse operator),
 // the stream of elements, the positions of the sliding window, and the expected
 // aggregations for the windows.  Here, we fix for simplicity, the type of the
@@ -19,53 +20,6 @@ type testcase struct {
     expected []int
 }
 
-// Converts a testcase into two fuzzing seeds: elems []byte and wins []byte.
-func testcaseToFuzzSeed(tc testcase) ([]byte, []byte) {
-    elems := make([]byte, len(tc.elems))
-    for i, e := range tc.elems {
-        elems[i] = byte(int8(e)) // clamp to int8 for fuzz
-    }
-    wins := make([]byte, 2*len(tc.windows))
-    for i, w := range tc.windows {
-        wins[2*i] = byte(w.Left)
-        wins[2*i+1] = byte(w.Right)
-    }
-    return elems, wins
-}
-
-// Converts two fuzz input slices into elems []int and windows []sliding.Window.
-// Returns nil, nil if the input is invalid.
-func fuzzSeedToInput(elemsB, winsB []byte) ([]int, []sliding.Window) {
-    n := len(elemsB)
-    if n == 0 {
-        return nil, nil
-    }
-    m := len(winsB) / 2
-    if m == 0 || len(winsB) < 2*m {
-        return nil, nil
-    }
-    elems := make([]int, n)
-    for i := 0; i < n; i++ {
-        elems[i] = int(int8(elemsB[i]))
-    }
-    windows := make([]sliding.Window, 0, m)
-    lastLeft, lastRight := 0, 0
-    for i := 0; i < m; i++ {
-        l := int(winsB[2*i]) % n
-        r := int(winsB[2*i+1]) % n
-        if l < 0 { l = -l }
-        if r < 0 { r = -r }
-        if l > r { l, r = r, l }
-        if l < lastLeft { l = lastLeft }
-        if r < lastRight { r = lastRight }
-        lastLeft, lastRight = l, r
-        windows = append(windows, sliding.Window{l, r})
-    }
-    if len(windows) == 0 {
-        return nil, nil
-    }
-    return elems, windows
-}
 
 func TestSlidingWindow(t *testing.T) {
     tcs := []testcase{
@@ -288,12 +242,61 @@ func TestRandomWindows(t *testing.T) {
     }
 }
 
+
+// Converts a testcase into two fuzzing seeds: elems []byte and wins []byte.
+func testcaseToFuzzSeed(tc testcase) ([]byte, []byte) {
+    elems := make([]byte, len(tc.elems))
+    for i, e := range tc.elems {
+        elems[i] = byte(int8(e)) // clamp to int8 for fuzz
+    }
+    wins := make([]byte, 2*len(tc.windows))
+    for i, w := range tc.windows {
+        wins[2*i] = byte(w.Left)
+        wins[2*i+1] = byte(w.Right)
+    }
+    return elems, wins
+}
+
+// Converts two fuzz input slices into elems []int and windows []sliding.Window.
+// Returns nil, nil if the input is invalid.
+func fuzzSeedToInput(elemsB, winsB []byte) ([]int, []sliding.Window) {
+    n := len(elemsB)
+    if n == 0 {
+        return nil, nil
+    }
+    m := len(winsB) / 2
+    if m == 0 || len(winsB) < 2*m {
+        return nil, nil
+    }
+    elems := make([]int, n)
+    for i := 0; i < n; i++ {
+        elems[i] = int(int8(elemsB[i]))
+    }
+    windows := make([]sliding.Window, 0, m)
+    lastLeft, lastRight := 0, 0
+    for i := 0; i < m; i++ {
+        l := int(winsB[2*i]) % n
+        r := int(winsB[2*i+1]) % n
+        if l < 0 { l = -l }
+        if r < 0 { r = -r }
+        if l > r { l, r = r, l }
+        if l < lastLeft { l = lastLeft }
+        if r < lastRight { r = lastRight }
+        lastLeft, lastRight = l, r
+        windows = append(windows, sliding.Window{l, r})
+    }
+    if len(windows) == 0 {
+        return nil, nil
+    }
+    return elems, windows
+}
+
 // Fuzz test for the sliding window implementation.
 func FuzzSlidingWindow(f *testing.F) {
     op := func(a, b int) int { return a + b }
 
     // Add all static test cases as seeds
-    staticTcs := []testcase{
+    tcs := []testcase{
         {
             elems:    []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
             windows:  []sliding.Window{},
@@ -319,7 +322,7 @@ func FuzzSlidingWindow(f *testing.F) {
             windows:  []sliding.Window{{2, 3}, {2, 3}, {2, 5}, {9, 9}},
         },
     }
-    for _, tc := range staticTcs {
+    for _, tc := range tcs {
         elems, wins := testcaseToFuzzSeed(tc)
         f.Add(elems, wins)
     }
